@@ -36,6 +36,14 @@ public class SiteAccessService {
     }
 
     boolean mayReadProjectTwin(CurrentUser user, UUID siteId) {
+        return mayReadExplicitSitePermission(user, siteId, "twin:qingshanhu:read");
+    }
+
+    boolean mayReadPlannedGisWork(CurrentUser user, UUID siteId) {
+        return mayReadExplicitSitePermission(user, siteId, "gis:planned-work:read");
+    }
+
+    private boolean mayReadExplicitSitePermission(CurrentUser user, UUID siteId, String permission) {
         return jdbc.sql("""
                 select exists (
                     select 1 from user_role_scope scope
@@ -45,10 +53,10 @@ public class SiteAccessService {
                     where scope.tenant_id=:tenant and scope.user_id=:user
                       and scope.scope_type='SITE' and scope.scope_id=:site
                       and scope.valid_from<=now() and (scope.valid_until is null or scope.valid_until>now())
-                      and r.status='ACTIVE' and p.code='twin:qingshanhu:read'
+                      and r.status='ACTIVE' and p.code=:permission
                 )
                 """).param("tenant", user.tenantId()).param("user", user.userId())
-                .param("site", siteId).query(Boolean.class).single();
+                .param("site", siteId).param("permission", permission).query(Boolean.class).single();
     }
 
     public record SiteView(UUID id, String code, String name, String timeZone) {}

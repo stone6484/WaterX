@@ -37,7 +37,7 @@ jobs:
           pnpm typecheck
           pnpm --filter @safety/admin-web check:ui
           node --test deploy/cds/*.test.mjs packages/safety-ui/archive.test.mjs
-          node --test apps/admin-web/src/modules/gis-map/gis.test.mjs apps/admin-web/src/modules/management-cockpit/enrichment.test.mjs apps/admin-web/src/modules/management-cockpit/idle-carousel.test.mjs
+          node --test apps/admin-web/src/modules/gis-map/gis.test.mjs apps/admin-web/src/modules/gis-map/planned-work.test.mjs apps/admin-web/src/modules/management-cockpit/enrichment.test.mjs apps/admin-web/src/modules/management-cockpit/idle-carousel.test.mjs
           node apps/admin-web/src/modules/process-management/verify.mjs
           node apps/admin-web/src/modules/process-management/verify-layout.mjs
           node apps/admin-web/src/modules/process-management/verify-trend.mjs

@@ -45,6 +45,7 @@ const api = new ApiClient()
 const signedInPermissions=ref<string[]>([])
 const signedInDisplayName=ref('')
 const signedInUserId=ref('')
+const signedInTenantId=ref('')
 const workbenchTarget=ref<WorkbenchTarget|null>(null)
 const token = ref(sessionStorage.getItem('accessToken') || '')
 const refreshToken = ref(sessionStorage.getItem('refreshToken') || '')
@@ -1257,6 +1258,7 @@ async function loadSites() {
   api.setSession(token.value, selectedSite.value, refreshToken.value)
   sites.value = await api.sites()
   const signedInUser = await api.currentUser()
+  signedInTenantId.value=signedInUser.tenantId
   signedInUserId.value=signedInUser.userId
   signedInPermissions.value=signedInUser.permissions
   signedInDisplayName.value=signedInUser.displayName||signedInUser.username
@@ -1308,7 +1310,7 @@ async function logout() {
   if (directoryTrial) { directorySigningOut = true; resetDirectoryAccess() }
   try { if(token.value) await api.logoutSession() } catch { /* 本地会话仍需清理 */ }
   sessionStorage.clear(); token.value = ''; refreshToken.value=''; sites.value = []; selectedSite.value=''; units.value = []; employees.value = []; hazards.value = []
-  signedInUserId.value='';signedInPermissions.value=[];signedInDisplayName.value='';workbenchTarget.value=null;error.value='';activePage.value='cockpit'
+  signedInUserId.value='';signedInTenantId.value='';signedInPermissions.value=[];signedInDisplayName.value='';workbenchTarget.value=null;error.value='';activePage.value='cockpit'
   directorySigningOut = false
 }
 
@@ -1559,7 +1561,7 @@ onMounted(() => { if (token.value) loadSites().catch(() => logout()) })
         </FormalRecordScope>
         <ProcessOverviewPage v-else-if="active==='processParameters'" :key="signedInUserId+selectedSite" />
         <DigitalTwinPage v-else-if="active==='digitalTwin'" @exhibit="twinExhibitName=$event" :api="api" :key="signedInUserId+selectedSite" :site-id="selectedSite" :user-id="signedInUserId" />
-        <GisMapPage v-else-if="active==='gisMap'" :key="JSON.stringify([signedInUserId,selectedSite])" :site-id="selectedSite" :user-id="signedInUserId" @open-twin="active='digitalTwin'" />
+        <GisMapPage v-else-if="active==='gisMap'" :key="JSON.stringify([signedInUserId,selectedSite])" :site-id="selectedSite" :user-id="signedInUserId" :tenant-id="signedInTenantId" :api="api" :plan-access="signedInPermissions.includes('gis:planned-work:read')" @open-twin="active='digitalTwin'" />
         <DailyCollaborationPage v-else-if="active==='operationEntry'&&workbenchTarget?.page==='operationEntry'" ref="dailyCollaboration" :key="signedInUserId+selectedSite" :api="api" page="operationEntry" :site-id="selectedSite" :site-name="currentSite?.name||'当前项目'" :initial-record-id="workbenchTarget.id" :initial-line-id="workbenchTarget.lineId" @navigate="active=$event" />
         <ProcessEvaluationPage v-else-if="currentProcessEvaluationPage" :active-page="currentProcessEvaluationPage" :site-name="currentSite?.name || 'WaterX示范污水处理厂'" :site-code="currentSite?.code || 'WX-DEMO-01'" @update:active-page="openProcessEvaluationPage" @navigate:app="handleProcessEvaluationNavigate" />
         <WholePlantPage v-else-if="active==='efficiencyWaterBalance' || active==='efficiencySludge' || active==='efficiencyEnergy' || active==='efficiencyChemical' || active==='efficiencyCapacity' || active==='efficiencyHydraulic'" :key="active+selectedSite" :topic="active==='efficiencyWaterBalance' ? 'water' : active==='efficiencySludge' ? 'sludge' : active==='efficiencyEnergy' ? 'energy' : active==='efficiencyChemical' ? 'chemical' : active==='efficiencyCapacity' ? 'capacity' : 'hydraulic'" :site-id="selectedSite" :actor="processActor" />

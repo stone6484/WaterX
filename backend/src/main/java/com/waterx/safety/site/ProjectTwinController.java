@@ -2,6 +2,8 @@ package com.waterx.safety.site;
 
 import com.waterx.safety.auth.CurrentUser;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
@@ -27,10 +29,22 @@ public class ProjectTwinController {
     private static final String DEMO_REV27 = "fce8c99e7a3810da951dee962c8ce2a5557d955628724ae789bc8b0278811147";
     private final SiteAccessService sites;
     private final Path root;
+    private final LocalTwinCandidatePreview candidate;
 
-    public ProjectTwinController(SiteAccessService sites, @Value("${app.storage.local-dir}") String storageDir) {
+    public ProjectTwinController(SiteAccessService sites, String storageDir) {
+        this(sites, storageDir, (LocalTwinCandidatePreview) null);
+    }
+
+    @Autowired
+    public ProjectTwinController(SiteAccessService sites, @Value("${app.storage.local-dir}") String storageDir,
+                                 ObjectProvider<LocalTwinCandidatePreview> candidate) {
+        this(sites, storageDir, candidate.getIfAvailable());
+    }
+
+    private ProjectTwinController(SiteAccessService sites, String storageDir, LocalTwinCandidatePreview candidate) {
         this.sites = sites;
         this.root = Path.of(storageDir, "site-twins");
+        this.candidate = candidate;
     }
 
     public record Scene(String html, String displayProject) {}
@@ -39,8 +53,14 @@ public class ProjectTwinController {
     public ResponseEntity<Scene> scene(@AuthenticationPrincipal CurrentUser user,
                                        @RequestHeader("X-Site-Id") UUID siteId) throws IOException, NoSuchAlgorithmException {
         sites.requireSiteAccess(user, siteId);
-        // Only a privately installed, account-scoped exhibit can replace the ordinary demo.
         String account = digest(user.username().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
+        if (candidate != null && candidate.matches(user, siteId, account)) {
+            if (!sites.mayReadProjectTwin(user, siteId)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).cacheControl(CacheControl.noStore()).build();
+            }
+            return readPinned(candidate.file(root), candidate.sha(), "私有候选场景");
+        }
+        // Only a privately installed, account-scoped exhibit can replace the ordinary demo.
         Path exhibit = root.resolve("showcase").resolve(user.tenantId().toString())
                 .resolve(siteId.toString()).resolve(account + ".html");
         if (Files.isRegularFile(exhibit)) {

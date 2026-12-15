@@ -10,10 +10,13 @@ import {contextKey,getView,saveView} from './view-state.js'
 import cityBoundary from './hangzhou-boundary.json'
 import {boundaryBounds,inCity,outsideCityMask} from './city-boundary.js'
 import './gis-map.css'
+import PlannedWorkList from './PlannedWorkList.vue'
+import type {ApiClient} from '@safety/api-client'
+import {loadPlannedWork,projectPlannedWork,type PlannedWorkView} from './planned-work.js'
 import './layout.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-const props=defineProps<{siteId:string;userId:string}>()
+const props=defineProps<{siteId:string;userId:string;tenantId?:string;api?:ApiClient;planAccess?:boolean}>()
 const cityBounds=boundaryBounds(cityBoundary)
 // Navigation padding lets the entire irregular city outline fit without cropping.
 // The opaque polygon mask, not this envelope, defines what is displayed.
@@ -40,6 +43,41 @@ const layerEntries=[{id:'plant',name:'水厂',count:FEATURE_COUNTS.plants},{id:'
 function layerItems(type:string){return type==='district'?districtsList:filteredEntities.value.filter(x=>x.type===type)}
 function focusLayerItem(item:any,type:string){if(type==='district'){map?.fitBounds([item.geometry.coordinates[0][0],item.geometry.coordinates[0][2]],{padding:70,duration:500});return}viewState.layers[type]=true;focusItem(item.id)}
 function facilityCaption(item:any){const keys=metricKeysFor(item.feature).slice(0,2);return keys.map(k=>{const r=readMetric(item.feature,k,tick.value,scenario.value);return `${k==='liquidLevel'?'液位':r.label} ${r.value===null?metricStatusText(r.quality):`${r.value} ${r.unit}`}${r.quality==='stale'?'（超时）':''}`}).join(' · ')}
+// Explicit local-only development preview; never request or embed owner data.
+const localPlanEnabled=import.meta.env.DEV &&
+ import.meta.env.VITE_WATERX_GIS_PLAN_PREVIEW==='1' &&
+ ['127.0.0.1','localhost','[::1]'].includes(window.location.hostname)
+const localPlanView=computed(()=>{
+ if(!localPlanEnabled || !props.siteId || !props.userId) return null
+ const scope={tenantId:'SIM-LOCAL',siteId:props.siteId,userId:props.userId,generation:0}
+ return projectPlannedWork(scope,scope,{tenantId:scope.tenantId,siteId:scope.siteId,
+  version:'合成示例 · 未接入现场',rows:[
+   {kind:'planned',id:'SIM-P1',label:'示例道路一',location:'road-reference',source:'示例设计',
+    quantities:[{metres:10,source:'示例设计'},{metres:13,source:'示例估算'}]},
+   {kind:'planned',id:'SIM-P2',label:'示例道路二',location:'unlocated',source:'示例设计',quantities:[]}
+  ]})
+})
+const apiPlanView=ref<PlannedWorkView|null>(null)
+const planStatus=ref('')
+let planGeneration=0
+watch(()=>[props.tenantId,props.siteId,props.userId,props.planAccess] as const,
+ async ([tenantId,siteId,userId,allowed],_,onCleanup)=>{
+  const generation=++planGeneration
+  apiPlanView.value=null;planStatus.value=''
+  if(localPlanEnabled || !allowed || !props.api || !tenantId || !siteId || !userId)return
+  const request={tenantId,siteId,userId,generation}
+  const abort=new AbortController()
+  onCleanup(()=>abort.abort())
+  planStatus.value='正在读取拟改造清单…'
+  const scopedApi=props.api.forSite(siteId)
+  const result=await loadPlannedWork(request,s=>scopedApi.gisPlannedWork(s),
+   ()=>({tenantId:props.tenantId||'',siteId:props.siteId,userId:props.userId,generation:planGeneration}),abort.signal)
+  if(!result || abort.signal.aborted || generation!==planGeneration)return
+  apiPlanView.value=result.view
+  planStatus.value={missing:'当前项目尚未配置拟改造清单。',ready:'',
+   invalid:'拟改造清单校验未通过。',denied:'当前账号无权查看此项目拟改造清单。',
+   failed:'拟改造清单读取失败。'}[result.status]
+ },{immediate:true,flush:'sync'})
 const emit=defineEmits<{'open-twin':[]}>()
 const error=ref(''),mapHost=ref<HTMLElement|null>(null),search=ref(''),mapStatus=ref('在线街图 · 青山湖位置'),layersOpen=ref(true),detailOpen=ref(false),activeTab=ref<'basic'|'signals'|'materials'>('signals'),measureText=ref(''),measurePoints=ref<[number,number][]>([]),selectionBox=ref<HTMLElement|null>(null),hoverIndex=ref<number|null>(null),extentRevision=ref(0),documentText=ref(''),documentTitle=ref('')
 const key=contextKey(props.siteId,props.userId),viewState=reactive(getView(key))
@@ -209,6 +247,11 @@ onBeforeUnmount(()=>{disposed=true;document.removeEventListener('fullscreenchang
     <button class="fullscreen-action wx-fullscreen-action" :aria-pressed="fullscreen" @click="toggleFullscreen"><span aria-hidden="true">⛶</span><span>{{fullscreen?'退出全屏':'全屏'}}</span></button>
    </div>
   </header>
+  <details v-if="localPlanView || props.planAccess" :key="JSON.stringify([props.siteId,props.userId])" class="gis-local-plan">
+   <summary>{{ localPlanView ? '拟改造清单 · 合成示例' : '拟改造清单' }}</summary>
+   <p v-if="planStatus" role="status">{{planStatus}}</p>
+   <PlannedWorkList v-else :view="localPlanView || apiPlanView"/>
+  </details>
   <div class="gis-body" :class="{'layers-expanded':layersOpen,'detail-expanded':detailOpen&&selectedEntity}">
     <aside class="map-layer-panel" :class="{closed:!layersOpen}" @mouseenter="cancelPanelTimer('layers')" @mouseleave="leavePanel('layers')" @focusin="cancelPanelTimer('layers')">
      <div v-if="layersOpen" class="gis-panel-tools"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Zm-9 9 9 5 9-5m-18 5 9 5 9-5"/></svg>图层与设施</b><button :class="{active:layersPinned}" :aria-pressed="layersPinned" aria-label="固定图层与设施" @click="layersPinned=!layersPinned">{{layersPinned?'已固定':'固定'}}</button><button aria-label="收起图层与设施" @click="layersOpen=false">‹ 收起</button></div>
@@ -254,3 +297,7 @@ onBeforeUnmount(()=>{disposed=true;document.removeEventListener('fullscreenchang
   </div>
  </section>
 </template>
+
+<style scoped>
+.gis-local-plan { position:absolute; top:5rem; right:1rem; z-index:12; max-height:70%; overflow:auto; max-width:min(32rem,90vw); padding:.5rem; color:#173047; background:#f4faff; border-radius:.4rem; }
+</style>

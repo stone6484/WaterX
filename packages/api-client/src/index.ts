@@ -187,6 +187,10 @@ export class ApiClient {
     this.siteId = siteId
   }
 
+  gisPlannedWork(signal:AbortSignal):Promise<unknown> {
+    return this.request('/v1/platform/sites/gis-planned-work',{signal})
+  }
+
   projectTwinScene(signal: AbortSignal): Promise<{ html: string; displayProject?: string | null } | undefined> {
     return this.request('/v1/platform/sites/twin-scene', { signal })
   }
@@ -207,7 +211,7 @@ export class ApiClient {
     return pair
   }
   logoutSession(): Promise<void> { return this.request('/v1/auth/logout', {method:'POST'}, true, false) }
-  currentUser(): Promise<{ userId:string; username:string; displayName:string;permissions:string[] }> { return this.request('/v1/auth/me') }
+  currentUser(): Promise<{ userId:string; tenantId:string; username:string; displayName:string;permissions:string[] }> { return this.request('/v1/auth/me') }
 
   sites(): Promise<Site[]> { return this.request('/v1/platform/sites') }
   orgUnits(): Promise<OrgUnit[]> { return this.request('/v1/org/units') }
