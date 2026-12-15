@@ -56,7 +56,20 @@ class LocalTwinBearerIntegrationTest {
         mvc.perform(get(ENDPOINT).header("X-Site-Id",site).header("Authorization","Bearer "+token)).andExpect(status().isInternalServerError()).andExpect(content().string("")).andExpect(header().string("Cache-Control","no-store"));
         mvc.perform(get(ENDPOINT).header("X-Site-Id",site).header("Authorization","Bearer "+another)).andExpect(status().isNoContent());
         mvc.perform(get(ENDPOINT).header("X-Site-Id",other).header("Authorization","Bearer "+token)).andExpect(status().isNoContent());
+        String mapEndpoint = "/api/v1/platform/sites/gis-scene";
+        mvc.perform(get(mapEndpoint).header("X-Site-Id", site)).andExpect(status().isForbidden());
+        var paired = Files.createDirectories(path.resolve(key).resolve("qsh-20261215"));
+        Files.writeString(paired.resolve("gis.html"), "Unverified synthetic map");
+        mvc.perform(get(mapEndpoint).header("X-Site-Id", site).header("Authorization", "Bearer " + token))
+                .andExpect(status().isInternalServerError()).andExpect(content().string(""))
+                .andExpect(header().string("Cache-Control", "no-store"));
+        mvc.perform(get(mapEndpoint).header("X-Site-Id", site).header("Authorization", "Bearer " + another))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(mapEndpoint).header("X-Site-Id", other).header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
         tokens.revoke(token);
+        mvc.perform(get(mapEndpoint).header("X-Site-Id", site).header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
         mvc.perform(get(ENDPOINT).header("X-Site-Id",site).header("Authorization","Bearer "+token)).andExpect(status().isUnauthorized());
     }
     @Test void candidateProfileIsOffByDefaultEvenWithCorrectFixtureBytes() throws Exception {

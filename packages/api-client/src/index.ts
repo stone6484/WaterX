@@ -191,6 +191,10 @@ export class ApiClient {
     return this.request('/v1/platform/sites/gis-planned-work',{signal})
   }
 
+  projectGisScene(signal: AbortSignal): Promise<{ html: string; displayProject: string } | undefined> {
+    return this.request('/v1/platform/sites/gis-scene', { signal })
+  }
+
   projectTwinScene(signal: AbortSignal): Promise<{ html: string; displayProject?: string | null } | undefined> {
     return this.request('/v1/platform/sites/twin-scene', { signal })
   }

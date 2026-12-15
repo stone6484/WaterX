@@ -37,6 +37,7 @@ import type { RemainingUnitPageId } from './modules/unit-analysis/remaining-unit
 const processDailyPreview = import.meta.env.VITE_PROCESS_DAILY_PREVIEW === 'true'
 const ProcessOverviewPage = defineAsyncComponent(()=>import('./modules/process-overview/ProcessOverviewPage.vue'))
 const DigitalTwinPage = defineAsyncComponent(()=>import('./modules/digital-twin/DigitalTwinPage.vue'))
+const SiteGisExhibit = defineAsyncComponent(()=>import('./modules/gis-map/SiteGisExhibit.vue'))
 const GisMapPage = defineAsyncComponent(()=>import('./modules/gis-map/GisMapPage.vue'))
 const processArchivePreview = import.meta.env.VITE_PROCESS_ARCHIVE_PREVIEW === 'true'
 const dailyCollaboration = ref<InstanceType<typeof DailyCollaborationPage>|null>(null)
@@ -299,8 +300,8 @@ function openWorkbenchTarget(target:WorkbenchTarget) {
   workbenchTarget.value=target
   expandedModules.value[target.page==='operationEntry'?'process':'safety']=true
 }
-const twinExhibitName=ref('')
-watch([active, selectedSite, signedInUserId], () => { twinExhibitName.value='' }, {flush:'sync'})
+const exhibitName=ref('')
+watch([active, selectedSite, signedInUserId], () => { exhibitName.value='' }, {flush:'sync'})
 
 watch(active,()=>{if(active.value!==workbenchTarget.value?.page)workbenchTarget.value=null})
 const expandedModules = ref<Record<string, boolean>>({ operations:false, process:false, equipment:false, laboratory:false, safety:false, inventory:false, efficiency:false, business:false, evaluation:false, quality:false, improvement:false, basic:false })
@@ -1459,7 +1460,7 @@ onMounted(() => { if (token.value) loadSites().catch(() => logout()) })
   <div v-else class="app-shell" :class="{sidebarCollapsed}">
     <header class="global-topbar">
       <div class="topbar-brand"><div class="topbar-logo-art"><img src="/waterx-logo-on-dark.png" alt="WaterX" /></div><span>智慧水务运营平台</span></div>
-      <div class="topbar-actions"><div class="topbar-project"><small>{{ active==='digitalTwin' && twinExhibitName ? '演示项目' : '当前项目' }}</small><strong v-if="active==='digitalTwin' && twinExhibitName">{{ twinExhibitName }}</strong><select v-else v-model="selectedSite" :disabled="dailyCollaboration?.hasPendingChanges||processArchive?.hasPendingChanges" @change="changeSite"><option v-for="site in sites" :key="site.id" :value="site.id">{{site.name}}</option></select></div><span class="topbar-divider"></span><div class="topbar-user"><span class="avatar">{{signedInDisplayName.slice(0,1)}}</span><div><b>{{signedInDisplayName}}</b><small>当前账号</small></div></div><button @click="logout">退出登录</button></div>
+      <div class="topbar-actions"><div class="topbar-project"><small>{{ exhibitName ? '演示项目' : '当前项目' }}</small><strong v-if="exhibitName">{{ exhibitName }}</strong><select v-else v-model="selectedSite" :disabled="dailyCollaboration?.hasPendingChanges||processArchive?.hasPendingChanges" @change="changeSite"><option v-for="site in sites" :key="site.id" :value="site.id">{{site.name}}</option></select></div><span class="topbar-divider"></span><div class="topbar-user"><span class="avatar">{{signedInDisplayName.slice(0,1)}}</span><div><b>{{signedInDisplayName}}</b><small>当前账号</small></div></div><button @click="logout">退出登录</button></div>
     </header>
     <aside>
       <button class="sidebar-toggle" :title="sidebarCollapsed?'展开导航':'收起导航'" :aria-label="sidebarCollapsed?'展开导航':'收起导航'" @click="sidebarCollapsed=!sidebarCollapsed"><span><svg aria-hidden="true"><use :href="`/waterx-nav-icons.svg#chevron-${sidebarCollapsed?'right':'left'}`" /></svg></span><b>收起导航</b></button>
@@ -1560,8 +1561,10 @@ onMounted(() => { if (token.value) loadSites().catch(() => logout()) })
           <ProcessTrendPage :key="[formalLine,formalDay,record?.id,record?.revision].join(':')" v-else-if="active==='processTrend'" :site-id="selectedSite" site-name="青山湖一期（模拟）" :legacy-metrics="processMvpCatalog" :api="scopedApi" remote :formal-line="formalLine" :formal-date="formalDay" @line-unavailable="clearLineSelection"/>
         </FormalRecordScope>
         <ProcessOverviewPage v-else-if="active==='processParameters'" :key="signedInUserId+selectedSite" />
-        <DigitalTwinPage v-else-if="active==='digitalTwin'" @exhibit="twinExhibitName=$event" :api="api" :key="signedInUserId+selectedSite" :site-id="selectedSite" :user-id="signedInUserId" />
-        <GisMapPage v-else-if="active==='gisMap'" :key="JSON.stringify([signedInUserId,selectedSite])" :site-id="selectedSite" :user-id="signedInUserId" :tenant-id="signedInTenantId" :api="api" :plan-access="signedInPermissions.includes('gis:planned-work:read')" @open-twin="active='digitalTwin'" />
+        <DigitalTwinPage v-else-if="active==='digitalTwin'" @exhibit="exhibitName=$event" :api="api" :key="JSON.stringify([signedInTenantId,signedInUserId,selectedSite])" :site-id="selectedSite" :user-id="signedInUserId" />
+        <SiteGisExhibit v-else-if="active==='gisMap'" :key="JSON.stringify([signedInTenantId,signedInUserId,selectedSite])" :api="api" :site-id="selectedSite" :user-id="signedInUserId" :tenant-id="signedInTenantId" @exhibit="exhibitName=$event" @open-twin="active='digitalTwin'">
+          <GisMapPage :site-id="selectedSite" :user-id="signedInUserId" :tenant-id="signedInTenantId" :api="api" :plan-access="signedInPermissions.includes('gis:planned-work:read')" @open-twin="active='digitalTwin'" />
+        </SiteGisExhibit>
         <DailyCollaborationPage v-else-if="active==='operationEntry'&&workbenchTarget?.page==='operationEntry'" ref="dailyCollaboration" :key="signedInUserId+selectedSite" :api="api" page="operationEntry" :site-id="selectedSite" :site-name="currentSite?.name||'当前项目'" :initial-record-id="workbenchTarget.id" :initial-line-id="workbenchTarget.lineId" @navigate="active=$event" />
         <ProcessEvaluationPage v-else-if="currentProcessEvaluationPage" :active-page="currentProcessEvaluationPage" :site-name="currentSite?.name || 'WaterX示范污水处理厂'" :site-code="currentSite?.code || 'WX-DEMO-01'" @update:active-page="openProcessEvaluationPage" @navigate:app="handleProcessEvaluationNavigate" />
         <WholePlantPage v-else-if="active==='efficiencyWaterBalance' || active==='efficiencySludge' || active==='efficiencyEnergy' || active==='efficiencyChemical' || active==='efficiencyCapacity' || active==='efficiencyHydraulic'" :key="active+selectedSite" :topic="active==='efficiencyWaterBalance' ? 'water' : active==='efficiencySludge' ? 'sludge' : active==='efficiencyEnergy' ? 'energy' : active==='efficiencyChemical' ? 'chemical' : active==='efficiencyCapacity' ? 'capacity' : 'hydraulic'" :site-id="selectedSite" :actor="processActor" />
