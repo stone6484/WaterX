@@ -60,7 +60,7 @@ class ProjectTwinControllerTest {
         String key = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest("reader".getBytes(StandardCharsets.UTF_8)));
         Path dir = Files.createDirectories(storage.resolve("site-twins/showcase").resolve(tenant.toString())
-                .resolve(site.toString()).resolve(key).resolve("qsh-20261215"));
+                .resolve(site.toString()).resolve(key).resolve("qsh-20261215-ui"));
         assertEquals(503, controller.gisScene(reader, site).getStatusCode().value());
         Files.writeString(dir.resolve("gis.html"), "untrusted map");
         Files.writeString(dir.resolve("twin.html"), "untrusted twin");
