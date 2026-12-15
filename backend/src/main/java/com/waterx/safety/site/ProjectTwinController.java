@@ -2,6 +2,8 @@ package com.waterx.safety.site;
 
 import com.waterx.safety.auth.CurrentUser;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
@@ -25,26 +27,69 @@ import java.util.UUID;
 public class ProjectTwinController {
     private static final String REV27 = "9ca21f2e8d4bbed4c6989212ac1f4aa69372c18a8acb1bbacc87eff4e9990128";
     private static final String DEMO_REV27 = "fce8c99e7a3810da951dee962c8ce2a5557d955628724ae789bc8b0278811147";
+    private static final String SHOWCASE = "qsh-20261215";
+    private static final String TWIN_SHA = "df4d2b3ce3e90218a791ee8e78df1ca090e31edf12c1119933fe810217a1fc24";
+    private static final String GIS_SHA = "d7d6d0fe56482cd78bbbfbd39065fc94763156f6ed18a8be9056b1bb06baa873";
+    private static final String PROJECT_NAME = "青山湖科技城污水处理厂";
     private final SiteAccessService sites;
     private final Path root;
+    private final LocalTwinCandidatePreview candidate;
 
-    public ProjectTwinController(SiteAccessService sites, @Value("${app.storage.local-dir}") String storageDir) {
+    public ProjectTwinController(SiteAccessService sites, String storageDir) {
+        this(sites, storageDir, (LocalTwinCandidatePreview) null);
+    }
+
+    @Autowired
+    public ProjectTwinController(SiteAccessService sites, @Value("${app.storage.local-dir}") String storageDir,
+                                 ObjectProvider<LocalTwinCandidatePreview> candidate) {
+        this(sites, storageDir, candidate.getIfAvailable());
+    }
+
+    private ProjectTwinController(SiteAccessService sites, String storageDir, LocalTwinCandidatePreview candidate) {
         this.sites = sites;
         this.root = Path.of(storageDir, "site-twins");
+        this.candidate = candidate;
     }
 
     public record Scene(String html, String displayProject) {}
+
+    private Path exhibitDirectory(CurrentUser user, UUID site, String account) {
+        return root.resolve("showcase").resolve(user.tenantId().toString())
+                .resolve(site.toString()).resolve(account).resolve(SHOWCASE);
+    }
+
+    @GetMapping("/api/v1/platform/sites/gis-scene")
+    public ResponseEntity<Scene> gisScene(@AuthenticationPrincipal CurrentUser user,
+                                          @RequestHeader("X-Site-Id") UUID siteId) throws IOException, NoSuchAlgorithmException {
+        sites.requireSiteAccess(user, siteId);
+        String account = digest(user.username().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
+        Path exhibit = exhibitDirectory(user, siteId, account);
+        if (Files.notExists(exhibit)) {
+            return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+        }
+        return readPinned(exhibit.resolve("gis.html"), GIS_SHA, PROJECT_NAME);
+    }
 
     @GetMapping("/api/v1/platform/sites/twin-scene")
     public ResponseEntity<Scene> scene(@AuthenticationPrincipal CurrentUser user,
                                        @RequestHeader("X-Site-Id") UUID siteId) throws IOException, NoSuchAlgorithmException {
         sites.requireSiteAccess(user, siteId);
-        // Only a privately installed, account-scoped exhibit can replace the ordinary demo.
         String account = digest(user.username().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
+        if (candidate != null && candidate.matches(user, siteId, account)) {
+            if (!sites.mayReadProjectTwin(user, siteId)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).cacheControl(CacheControl.noStore()).build();
+            }
+            return readPinned(candidate.file(root), candidate.sha(), "私有候选场景");
+        }
+        Path published = exhibitDirectory(user, siteId, account);
+        if (!Files.notExists(published)) {
+            return readPinned(published.resolve("twin.html"), TWIN_SHA, PROJECT_NAME);
+        }
+        // Only a privately installed, account-scoped exhibit can replace the ordinary demo.
         Path exhibit = root.resolve("showcase").resolve(user.tenantId().toString())
                 .resolve(siteId.toString()).resolve(account + ".html");
         if (Files.isRegularFile(exhibit)) {
-            return readPinned(exhibit, DEMO_REV27, "青山湖科技城污水处理厂");
+            return readPinned(exhibit, DEMO_REV27, PROJECT_NAME);
         }
         Path directory = root.resolve(siteId.toString());
         if (Files.notExists(directory)) {
