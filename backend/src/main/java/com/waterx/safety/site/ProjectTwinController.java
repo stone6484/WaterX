@@ -27,9 +27,9 @@ import java.util.UUID;
 public class ProjectTwinController {
     private static final String REV27 = "9ca21f2e8d4bbed4c6989212ac1f4aa69372c18a8acb1bbacc87eff4e9990128";
     private static final String DEMO_REV27 = "fce8c99e7a3810da951dee962c8ce2a5557d955628724ae789bc8b0278811147";
-    private static final String SHOWCASE = "qsh-20261215";
-    private static final String TWIN_SHA = "df4d2b3ce3e90218a791ee8e78df1ca090e31edf12c1119933fe810217a1fc24";
-    private static final String GIS_SHA = "d7d6d0fe56482cd78bbbfbd39065fc94763156f6ed18a8be9056b1bb06baa873";
+    private static final String SHOWCASE = "qsh-20261215-ui";
+    private static final String TWIN_SHA = "265b5aefc2143d8918b7e1c1e0872eb3a3c8962204bac55fab1bd30d006d18e2";
+    private static final String GIS_SHA = "d47b6ecdd3beccbbdaf853cda206490ebbb3dc3ed8ebbb345e2623438a11923b";
     private static final String PROJECT_NAME = "青山湖科技城污水处理厂";
     private final SiteAccessService sites;
     private final Path root;

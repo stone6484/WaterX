@@ -1,0 +1,21 @@
+:root{--ink:var(--wx-heading);--blue:var(--wx-accent)}
+body{font:var(--wx-font-md)/1.55 Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--wx-text)}
+main{height:100dvh}
+#views{left:calc(50% - 29px);align-items:center;gap:2px}
+#views button:not(.wx-fullscreen-action){height:34px;font:500 13px/1.5 Inter,"PingFang SC","Microsoft YaHei",sans-serif;padding:5px 12px;border-radius:var(--wx-radius-sm);color:var(--wx-heading)}
+#views button.on:not(.wx-fullscreen-action),.tools button[aria-pressed=true],.primary{background:var(--wx-accent);color:white;font-weight:600}
+:root #views button.wx-fullscreen-action{padding:6px 10px;font-size:12px;font-weight:650}
+#layers .tools h3,#detail .tools h3{font-size:14px;font-weight:650;color:var(--wx-heading)}
+#layers .tools button,#detail .tools button,.kv,.doc small{font-size:12px}
+#searchbox input,.tabs button,.content,#pane,.row{font-size:13px}
+#pane h2{font-size:var(--wx-font-lg);color:var(--wx-heading)}
+#pane small,#pane .meta,.kv span:first-child{color:var(--wx-muted)}
+#layerbody{max-height:calc(100dvh - 190px)}
+.planning #backToMap{font-size:12px;background:var(--wx-info-bg);color:var(--wx-blue-700);height:30px;width:100%;border-radius:0}
+#sources{color:var(--wx-blue-700);border-bottom:var(--wx-border-default)}
+#sources svg{display:block}
+@media(min-width:821px) and (max-width:1150px){#views button:not(.wx-fullscreen-action){padding:4px 7px}}
+@media(min-width:821px) and (max-width:987px){#views{top:12px;bottom:auto;left:50%}#left,#detail{top:68px}#detail{max-height:calc(100% - 110px)}#layerbody{max-height:calc(100dvh - 238px)}#north{display:none}}
+@media(max-width:820px){#views{top:auto;left:50%;bottom:32px;gap:0;padding:3px}#views button:not(.wx-fullscreen-action){font-size:12px;padding:4px 6px}#views button.wx-fullscreen-action{margin-left:2px}#layerbody{max-height:calc(100dvh - 197px)}#pane h2{font-size:16px}}
+@media(max-width:364px){#views button:not(.wx-fullscreen-action){font-size:11px;padding:4px} :root #views button.wx-fullscreen-action{padding:4px 5px;min-width:50px;gap:2px}}
+@media(min-width:821px){#north{bottom:222px}}
